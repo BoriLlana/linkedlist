@@ -1,0 +1,486 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Linked List Visualizer</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 20px;
+        }
+        canvas {
+            border: 1px solid black;
+            margin-top: 20px;
+        }
+        .controls {
+            margin-bottom: 20px;
+        }
+        input, button {
+            margin: 5px;
+            padding: 5px;
+        }
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background-color: #ff4444;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 5px;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+            z-index: 1000;
+        }
+        .toast.show {
+            opacity: 1;
+        }
+        .section {
+            margin-bottom: 40px;
+        }
+    </style>
+</head>
+<body>
+    <div class="section">
+        <h1>Singly Linked List Visualizer</h1>
+        <div class="controls">
+            <input type="text" id="valueInputSingle" placeholder="Enter value">
+            <button onclick="singleList.insertFirst(document.getElementById('valueInputSingle').value); document.getElementById('valueInputSingle').value = ''; drawSingleList();">Add First</button>
+            <button onclick="singleList.insertLast(document.getElementById('valueInputSingle').value); document.getElementById('valueInputSingle').value = ''; drawSingleList();">Add Last</button>
+            <input type="number" id="indexInputSingle" placeholder="Enter index" step="1" min="0">
+            <button onclick="singleList.insertAt(document.getElementById('valueInputSingle').value, parseInt(document.getElementById('indexInputSingle').value)); document.getElementById('valueInputSingle').value = ''; document.getElementById('indexInputSingle').value = ''; drawSingleList();">Add at Index</button>
+            <button onclick="singleList.removeFirst(); drawSingleList();">Remove First</button>
+            <button onclick="singleList.removeLast(); drawSingleList();">Remove Last</button>
+            <button onclick="singleList.removeAt(parseInt(document.getElementById('indexInputSingle').value)); document.getElementById('indexInputSingle').value = ''; drawSingleList();">Remove at Index</button>
+        </div>
+        <canvas id="canvasSingle" width="800" height="150"></canvas>
+        <div id="toastSingle" class="toast"></div>
+    </div>
+
+    <div class="section">
+        <h1>Doubly Linked List Visualizer</h1>
+        <div class="controls">
+            <input type="text" id="valueInputDouble" placeholder="Enter value">
+            <button onclick="doubleList.insertFirst(document.getElementById('valueInputDouble').value); document.getElementById('valueInputDouble').value = ''; drawDoubleList();">Add First</button>
+            <button onclick="doubleList.insertLast(document.getElementById('valueInputDouble').value); document.getElementById('valueInputDouble').value = ''; drawDoubleList();">Add Last</button>
+            <input type="number" id="indexInputDouble" placeholder="Enter index" step="1" min="0">
+            <button onclick="doubleList.insertAt(document.getElementById('valueInputDouble').value, parseInt(document.getElementById('indexInputDouble').value)); document.getElementById('valueInputDouble').value = ''; document.getElementById('indexInputDouble').value = ''; drawDoubleList();">Add at Index</button>
+            <button onclick="doubleList.removeFirst(); drawDoubleList();">Remove First</button>
+            <button onclick="doubleList.removeLast(); drawDoubleList();">Remove Last</button>
+            <button onclick="doubleList.removeAt(parseInt(document.getElementById('indexInputDouble').value)); document.getElementById('indexInputDouble').value = ''; drawDoubleList();">Remove at Index</button>
+        </div>
+        <canvas id="canvasDouble" width="800" height="150"></canvas>
+        <div id="toastDouble" class="toast"></div>
+    </div>
+
+    <script>
+        // Node class (shared for both lists)
+        class Node {
+            constructor(data) {
+                this.data = data;
+                this.next = null;
+                this.prev = null; // Used by doubly linked list
+            }
+        }
+
+        // Singly Linked List class
+        class SinglyLinkedList {
+            constructor() {
+                this.head = null;
+                this.size = 0;
+                // Initialize with A, B, C
+                this.insertLast("A");
+                this.insertLast("B");
+                this.insertLast("C");
+            }
+
+            insertFirst(data) {
+                if (!data) return;
+                const newNode = new Node(data);
+                newNode.next = this.head;
+                this.head = newNode;
+                this.size++;
+            }
+
+            insertLast(data) {
+                if (!data) return;
+                const newNode = new Node(data);
+                if (!this.head) {
+                    this.head = newNode;
+                } else {
+                    let current = this.head;
+                    while (current.next) {
+                        current = current.next;
+                    }
+                    current.next = newNode;
+                }
+                this.size++;
+            }
+
+            insertAt(data, index) {
+                if (!data) return;
+                if (index < 0 || index > this.size) {
+                    showToast('toastSingle', `Index ${index} is out of range (size: ${this.size})`);
+                    return;
+                }
+                if (index === 0) {
+                    this.insertFirst(data);
+                    return;
+                }
+                const newNode = new Node(data);
+                let current = this.head;
+                let previous;
+                let count = 0;
+                while (count < index) {
+                    previous = current;
+                    current = current.next;
+                    count++;
+                }
+                newNode.next = current;
+                previous.next = newNode;
+                this.size++;
+            }
+
+            removeFirst() {
+                if (!this.head) return;
+                this.head = this.head.next;
+                this.size--;
+            }
+
+            removeLast() {
+                if (!this.head) return;
+                if (!this.head.next) {
+                    this.head = null;
+                    this.size--;
+                    return;
+                }
+                let current = this.head;
+                let previous;
+                while (current.next) {
+                    previous = current;
+                    current = current.next;
+                }
+                previous.next = null;
+                this.size--;
+            }
+
+            removeAt(index) {
+                if (index < 0 || index >= this.size) {
+                    showToast('toastSingle', `Index ${index} is out of range (size: ${this.size})`);
+                    return;
+                }
+                if (index === 0) {
+                    this.removeFirst();
+                    return;
+                }
+                let current = this.head;
+                let previous;
+                let count = 0;
+                while (count < index) {
+                    previous = current;
+                    current = current.next;
+                    count++;
+                }
+                previous.next = current.next;
+                this.size--;
+            }
+        }
+
+        // Doubly Linked List class
+        class DoublyLinkedList {
+            constructor() {
+                this.head = null;
+                this.tail = null;
+                this.size = 0;
+                // Initialize with A, B, C
+                this.insertLast("A");
+                this.insertLast("B");
+                this.insertLast("C");
+            }
+
+            insertFirst(data) {
+                if (!data) return;
+                const newNode = new Node(data);
+                if (this.head) {
+                    newNode.next = this.head;
+                    this.head.prev = newNode;
+                } else {
+                    this.tail = newNode;
+                }
+                this.head = newNode;
+                this.size++;
+            }
+
+            insertLast(data) {
+                if (!data) return;
+                const newNode = new Node(data);
+                if (!this.head) {
+                    this.head = newNode;
+                    this.tail = newNode;
+                } else {
+                    this.tail.next = newNode;
+                    newNode.prev = this.tail;
+                    this.tail = newNode;
+                }
+                this.size++;
+            }
+
+            insertAt(data, index) {
+                if (!data) return;
+                if (index < 0 || index > this.size) {
+                    showToast('toastDouble', `Index ${index} is out of range (size: ${this.size})`);
+                    return;
+                }
+                if (index === 0) {
+                    this.insertFirst(data);
+                    return;
+                }
+                if (index === this.size) {
+                    this.insertLast(data);
+                    return;
+                }
+                const newNode = new Node(data);
+                let current = this.head;
+                let previous;
+                let count = 0;
+                while (count < index) {
+                    previous = current;
+                    current = current.next;
+                    count++;
+                }
+                newNode.next = current;
+                newNode.prev = previous;
+                previous.next = newNode;
+                if (current) {
+                    current.prev = newNode;
+                }
+                this.size++;
+            }
+
+            removeFirst() {
+                if (!this.head) return;
+                this.head = this.head.next;
+                if (this.head) {
+                    this.head.prev = null;
+                } else {
+                    this.tail = null;
+                }
+                this.size--;
+            }
+
+            removeLast() {
+                if (!this.head) return;
+                if (!this.head.next) {
+                    this.head = null;
+                    this.tail = null;
+                    this.size--;
+                    return;
+                }
+                this.tail = this.tail.prev;
+                this.tail.next = null;
+                this.size--;
+            }
+
+            removeAt(index) {
+                if (index < 0 || index >= this.size) {
+                    showToast('toastDouble', `Index ${index} is out of range (size: ${this.size})`);
+                    return;
+                }
+                if (index === 0) {
+                    this.removeFirst();
+                    return;
+                }
+                if (index === this.size - 1) {
+                    this.removeLast();
+                    return;
+                }
+                let current = this.head;
+                let previous;
+                let count = 0;
+                while (count < index) {
+                    previous = current;
+                    current = current.next;
+                    count++;
+                }
+                previous.next = current.next;
+                if (current.next) {
+                    current.next.prev = previous;
+                }
+                this.size--;
+            }
+        }
+
+        const singleList = new SinglyLinkedList();
+        const doubleList = new DoublyLinkedList();
+        const canvasSingle = document.getElementById('canvasSingle');
+        const ctxSingle = canvasSingle.getContext('2d');
+        const canvasDouble = document.getElementById('canvasDouble');
+        const ctxDouble = canvasDouble.getContext('2d');
+
+        function showToast(toastId, message) {
+            const toast = document.getElementById(toastId);
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        function drawSingleList() {
+            ctxSingle.clearRect(0, 0, canvasSingle.width, canvasSingle.height);
+            let current = singleList.head;
+            let x = 50;
+            const y = 75;
+            const nodeWidth = 60;
+            const nodeHeight = 40;
+            const spacing = 100; // Increased spacing
+
+            while (current) {
+                // Draw node
+                ctxSingle.fillStyle = '#ADD8E6';
+                ctxSingle.fillRect(x, y - nodeHeight / 2, nodeWidth, nodeHeight);
+                ctxSingle.strokeRect(x, y - nodeHeight / 2, nodeWidth, nodeHeight);
+                
+                // Draw data
+                ctxSingle.fillStyle = 'black';
+                ctxSingle.font = '16px Arial';
+                ctxSingle.textAlign = 'center';
+                ctxSingle.fillText(current.data, x + nodeWidth / 2, y + 5);
+
+                // Draw arrow to next node
+                if (current.next) {
+                    ctxSingle.beginPath();
+                    ctxSingle.moveTo(x + nodeWidth, y);
+                    ctxSingle.lineTo(x + spacing - 10, y);
+                    ctxSingle.stroke();
+                    // Forward arrowhead
+                    ctxSingle.beginPath();
+                    ctxSingle.moveTo(x + spacing - 10, y - 5);
+                    ctxSingle.lineTo(x + spacing, y);
+                    ctxSingle.lineTo(x + spacing - 10, y + 5);
+                    ctxSingle.fill();
+                }
+
+                x += spacing;
+                current = current.next;
+            }
+
+            // Draw "null" at the end
+            if (singleList.head) {
+                ctxSingle.fillStyle = 'black';
+                ctxSingle.font = '16px Arial';
+                ctxSingle.fillText('null', x, y + 5);
+            }
+        }
+
+        function drawDoubleList() {
+            ctxDouble.clearRect(0, 0, canvasDouble.width, canvasDouble.height);
+            let current = doubleList.head;
+            let x = 50;
+            const y = 75;
+            const nodeWidth = 60;
+            const nodeHeight = 40;
+            const spacing = 100;
+
+            while (current) {
+                // Draw node
+                ctxDouble.fillStyle = '#ADD8E6';
+                ctxDouble.fillRect(x, y - nodeHeight / 2, nodeWidth, nodeHeight);
+                ctxDouble.strokeRect(x, y - nodeHeight / 2, nodeWidth, nodeHeight);
+                
+                // Draw data
+                ctxDouble.fillStyle = 'black';
+                ctxDouble.font = '16px Arial';
+                ctxDouble.textAlign = 'center';
+                ctxDouble.fillText(current.data, x + nodeWidth / 2, y + 5);
+
+                // Draw forward arrow
+                if (current.next) {
+                    ctxDouble.beginPath();
+                    ctxDouble.moveTo(x + nodeWidth, y+10);
+                    ctxDouble.lineTo(x + spacing - 10, y+10);
+                    ctxDouble.stroke();
+                    // Forward arrowhead
+                    ctxDouble.beginPath();
+                    ctxDouble.moveTo(x + spacing - 10, y + 5);
+                    ctxDouble.lineTo(x + spacing, y + 10);
+                    ctxDouble.lineTo(x + spacing - 10, y + 15);
+                    ctxDouble.fill();
+                }
+
+                // Draw backward arrow
+                if (current.prev) {
+                    ctxDouble.beginPath();
+                    ctxDouble.moveTo(x, y - 10);
+                    ctxDouble.lineTo(x - spacing + nodeWidth, y - 10);
+                    ctxDouble.stroke();
+                    // Backward arrowhead
+                    ctxDouble.beginPath();
+                    ctxDouble.moveTo(x - spacing + nodeWidth, y - 5);
+                    ctxDouble.lineTo(x - spacing + nodeWidth + 10, y - 10);
+                    ctxDouble.lineTo(x - spacing + nodeWidth, y - 15);
+                    
+                    ctxDouble.fill();
+                }
+
+                x += spacing;
+                current = current.next;
+            }
+
+            // Draw "null" at both ends
+            if (doubleList.head) {
+                ctxDouble.fillStyle = 'black';
+                ctxDouble.font = '16px Arial';
+                ctxDouble.fillText('null', x - 15, y + 5);
+                ctxDouble.fillText('null', 25, y + 5);
+            }
+        }
+
+        // Initial draws
+        drawSingleList();
+        drawDoubleList();
+    </script>
+</body>
+</html>
